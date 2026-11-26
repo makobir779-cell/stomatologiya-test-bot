@@ -1,4 +1,11 @@
-const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();const $=id=>document.getElementById(id);
+const tg=window.Telegram?.WebApp;setTimeout(() => {
+    alert(
+        "Telegram: " + !!window.Telegram +
+        "\nWebApp: " + !!window.Telegram?.WebApp +
+        "\nInitData: " + (window.Telegram?.WebApp?.initData?.length || 0) +
+        "\nPlatform: " + (window.Telegram?.WebApp?.platform || "yo'q")
+    );
+}, 1000);tg?.ready();tg?.expand();const $=id=>document.getElementById(id);
 let sessionId=null,questions=[],index=0,selected=new Set(),locked=false;
 
 function headers() {
