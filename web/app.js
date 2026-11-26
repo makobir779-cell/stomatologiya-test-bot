@@ -1,6 +1,21 @@
 const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();const $=id=>document.getElementById(id);
 let sessionId=null,questions=[],index=0,selected=new Set(),locked=false;
-function headers(){return {"Content-Type":"application/json","Authorization":"tma "+(tg?.initData||"")};}
+
+function headers() {
+    if (!tg) {
+        throw new Error("Telegram WebApp topilmadi. Bot ichidan oching.");
+    }
+
+    if (!tg.initData) {
+        throw new Error("Telegram sessiyasi bo‘sh. Botdagi tugma orqali qayta oching.");
+    }
+
+    return {
+        "Content-Type": "application/json",
+        "Authorization": "tma " + tg.initData
+    };
+}
+
 function show(id){["welcome","quiz","result"].forEach(x=>$(x).classList.toggle("hidden",x!==id));}
 async function api(url,body){const r=await fetch(url,{method:"POST",headers:headers(),body:JSON.stringify(body||{})});if(!r.ok)throw Error(await r.text());return r.json();}
 $("startBtn").onclick=async()=>{try{const d=await api("/api/start",{});sessionId=d.session_id;questions=d.questions;index=0;show("quiz");render();}catch(e){alert("Telegram ichidan oching yoki server sozlamasini tekshiring: "+e.message);}};
