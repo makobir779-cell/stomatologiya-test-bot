@@ -1,13 +1,18 @@
-const tg=window.Telegram?.WebApp;setTimeout(() => {
-    alert(
-        "Telegram: " + !!window.Telegram +
-        "\nWebApp: " + !!window.Telegram?.WebApp +
-        "\nInitData: " + (window.Telegram?.WebApp?.initData?.length || 0) +
-        "\nPlatform: " + (window.Telegram?.WebApp?.platform || "yo'q")
-    );
-}, 1000);tg?.ready();tg?.expand();const $=id=>document.getElementById(id);
-let sessionId=null,questions=[],index=0,selected=new Set(),locked=false;
 
+const tg = window.Telegram?.WebApp;
+
+tg?.ready();
+tg?.expand();
+
+const $ = (id) => document.getElementById(id);
+
+let sessionId = null;
+let questions = [];
+let index = 0;
+let selected = new Set();
+let locked = false;
+
+// Telegram orqali serverga xavfsiz ulanish
 function headers() {
     if (!tg) {
         throw new Error("Telegram WebApp topilmadi. Bot ichidan oching.");
@@ -23,13 +28,240 @@ function headers() {
     };
 }
 
-function show(id){["welcome","quiz","result"].forEach(x=>$(x).classList.toggle("hidden",x!==id));}
-async function api(url,body){const r=await fetch(url,{method:"POST",headers:headers(),body:JSON.stringify(body||{})});if(!r.ok)throw Error(await r.text());return r.json();}
-$("startBtn").onclick=async()=>{try{const d=await api("/api/start",{});sessionId=d.session_id;questions=d.questions;index=0;show("quiz");render();}catch(e){alert("Telegram ichidan oching yoki server sozlamasini tekshiring: "+e.message);}};
-function render(){selected=new Set();locked=false;const q=questions[index];$("counter").textContent=`${index+1} / ${questions.length}`;$("percent").textContent=Math.round(index/questions.length*100)+"%";$("progressBar").style.width=(index/questions.length*100)+"%";$("qNumber").textContent=String(q.id).padStart(3,"0");$("questionText").textContent=q.text;$("multiHint").classList.toggle("hidden",!q.multi);$("feedback").className="feedback hidden";$("checkBtn").classList.toggle("hidden",!q.multi);$("checkBtn").disabled=false;$("nextBtn").classList.add("hidden");$("options").innerHTML="";
-q.options.forEach(o=>{const b=document.createElement("button");b.className="option";const letter=document.createElement("span");letter.className="letter";letter.textContent=o.key;const txt=document.createElement("span");txt.textContent=o.text;b.append(letter,txt);b.onclick=()=>choose(o.key,b,q);$("options").appendChild(b);});}
-function choose(k,b,q){if(locked)return;if(q.multi){if(selected.has(k)){selected.delete(k);b.classList.remove("selected");}else{selected.add(k);b.classList.add("selected");}}else{selected=new Set([k]);submit();}}
-$("checkBtn").onclick=()=>{if(selected.size)submit();};
-async function submit(){if(locked||!selected.size)return;locked=true;$("checkBtn").disabled=true;const q=questions[index];try{const r=await api("/api/answer",{session_id:sessionId,question_id:q.id,selected:[...selected]});const f=$("feedback");f.classList.remove("hidden");document.querySelectorAll(".option").forEach(b=>{b.disabled=true;const k=b.querySelector(".letter").textContent;if(r.correct_options?.includes(k))b.classList.add("correct");if(selected.has(k)&&r.status==="wrong")b.classList.add("wrong");});if(r.status==="correct"){f.className="feedback correct";f.textContent="✓ To‘g‘ri javob!";}else if(r.status==="wrong"){f.className="feedback wrong";f.textContent="✕ Noto‘g‘ri. To‘g‘ri javob: "+r.correct_options.join(", ");}else{f.className="feedback unverified";f.textContent="Javob qabul qilindi. Bu savolning javob kaliti hali tekshirilmoqda, baho qo‘yilmadi.";} $("checkBtn").classList.add("hidden");$("nextBtn").classList.remove("hidden");$("nextBtn").textContent=index===questions.length-1?"NATIJANI KO‘RISH":"KEYINGI SAVOL →";}catch(e){locked=false;$("checkBtn").disabled=false;alert("Javob yuborilmadi: "+e.message);}}
-$("nextBtn").onclick=async()=>{if(index<questions.length-1){index++;render();return;}try{const r=await api("/api/finish",{session_id:sessionId});$("score").textContent=`${r.correct} / ${r.graded}`;$("resultText").textContent=`Jami ${r.total} savol. Javob berildi: ${r.answered}. Tekshirilgan: ${r.graded}. Javob kaliti kiritilmagan: ${r.unverified}.`;show("result");}catch(e){alert(e.message);}};
-$("againBtn").onclick=()=>show("welcome");
+// Sahifalarni almashtirish
+function show(id) {
+    ["welcome", "quiz", "result"].forEach((x) => {
+        $(x).classList.toggle("hidden", x !== id);
+    });
+}
+
+// Serverga so‘rov yuborish
+async function api(url, body = {}) {
+    const response = await fetch(url, {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify(body)
+    });
+
+    if (!response.ok) {
+        throw new Error(await response.text());
+    }
+
+    return response.json();
+}
+
+// Testni boshlash
+$("startBtn").onclick = async () => {
+    $("startBtn").disabled = true;
+
+    try {
+        const data = await api("/api/start");
+
+        sessionId = data.session_id;
+        questions = data.questions;
+        index = 0;
+
+        show("quiz");
+        render();
+
+    } catch (error) {
+        alert("Testni boshlashda xatolik: " + error.message);
+    } finally {
+        $("startBtn").disabled = false;
+    }
+};
+
+// Savolni ekranga chiqarish
+function render() {
+    selected = new Set();
+    locked = false;
+
+    const q = questions[index];
+
+    $("counter").textContent = `${index + 1} / ${questions.length}`;
+    $("percent").textContent =
+        Math.round((index / questions.length) * 100) + "%";
+
+    $("progressBar").style.width =
+        (index / questions.length * 100) + "%";
+
+    $("qNumber").textContent = String(q.id).padStart(3, "0");
+    $("questionText").textContent = q.text;
+
+    $("multiHint").classList.toggle("hidden", !q.multi);
+
+    $("feedback").className = "feedback hidden";
+    $("feedback").textContent = "";
+
+    $("checkBtn").classList.toggle("hidden", !q.multi);
+    $("checkBtn").disabled = false;
+
+    $("nextBtn").classList.add("hidden");
+    $("options").innerHTML = "";
+
+    q.options.forEach((option) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "option";
+
+        const letter = document.createElement("span");
+        letter.className = "letter";
+        letter.textContent = option.key;
+
+        const text = document.createElement("span");
+        text.textContent = option.text;
+
+        button.append(letter, text);
+
+        button.onclick = () => choose(option.key, button, q);
+
+        $("options").appendChild(button);
+    });
+}
+
+// Javob variantini tanlash
+function choose(key, button, q) {
+    if (locked) return;
+
+    if (q.multi) {
+        if (selected.has(key)) {
+            selected.delete(key);
+            button.classList.remove("selected");
+        } else {
+            selected.add(key);
+            button.classList.add("selected");
+        }
+    } else {
+        selected = new Set([key]);
+        submit();
+    }
+}
+
+// Ko‘p javobli savolni tekshirish
+$("checkBtn").onclick = () => {
+    if (selected.size > 0) {
+        submit();
+    }
+};
+
+// Javobni serverga yuborish va tekshirish
+async function submit() {
+    if (locked || selected.size === 0) return;
+
+    locked = true;
+    $("checkBtn").disabled = true;
+
+    const q = questions[index];
+
+    try {
+        const result = await api("/api/answer", {
+            session_id: sessionId,
+            question_id: q.id,
+            selected: [...selected]
+        });
+
+        const feedback = $("feedback");
+        const buttons = document.querySelectorAll(".option");
+
+        buttons.forEach((button) => {
+            button.disabled = true;
+
+            const key = button.querySelector(".letter").textContent;
+
+            if (result.correct_options?.includes(key)) {
+                button.classList.add("correct");
+            }
+
+            if (
+                selected.has(key) &&
+                result.status === "wrong"
+            ) {
+                button.classList.add("wrong");
+            }
+        });
+
+        if (result.status === "correct") {
+            feedback.className = "feedback correct";
+            feedback.textContent = "✓ AJOYIB! JAVOBINGIZ TO‘G‘RI!";
+
+            tg?.HapticFeedback?.notificationOccurred("success");
+
+        } else if (result.status === "wrong") {
+            feedback.className = "feedback wrong";
+            feedback.textContent =
+                "✕ JAVOBINGIZ NOTO‘G‘RI! To‘g‘ri javob: " +
+                (result.correct_options || []).join(", ");
+
+            tg?.HapticFeedback?.notificationOccurred("error");
+
+        } else {
+            feedback.className = "feedback unverified";
+            feedback.textContent =
+                "Javob qabul qilindi. Bu savolning javob kaliti hali tekshirilmagan.";
+        }
+
+        $("checkBtn").classList.add("hidden");
+
+        $("nextBtn").classList.remove("hidden");
+
+        $("nextBtn").textContent =
+            index === questions.length - 1
+                ? "NATIJANI KO‘RISH →"
+                : "KEYINGI SAVOL →";
+
+    } catch (error) {
+        locked = false;
+        $("checkBtn").disabled = false;
+
+        alert("Javob yuborilmadi: " + error.message);
+    }
+}
+
+// Keyingi savol yoki yakuniy natija
+$("nextBtn").onclick = async () => {
+    if (index < questions.length - 1) {
+        index++;
+        render();
+        return;
+    }
+
+    $("nextBtn").disabled = true;
+
+    try {
+        const result = await api("/api/finish", {
+            session_id: sessionId
+        });
+
+        $("score").textContent =
+            `${result.correct} / ${result.graded}`;
+
+        $("resultText").textContent =
+            `Jami savollar: ${result.total}. ` +
+            `Javob berildi: ${result.answered}. ` +
+            `Tekshirilgan: ${result.graded}. ` +
+            `Javob kaliti kiritilmagan: ${result.unverified}.`;
+
+        $("percent").textContent = "100%";
+        $("progressBar").style.width = "100%";
+
+        show("result");
+
+        tg?.HapticFeedback?.notificationOccurred("success");
+
+    } catch (error) {
+        alert("Natijani olishda xatolik: " + error.message);
+    } finally {
+        $("nextBtn").disabled = false;
+    }
+};
+
+// Qayta test boshlash sahifasi
+$("againBtn").onclick = () => {
+    sessionId = null;
+    questions = [];
+    index = 0;
+    selected = new Set();
+    locked = false;
+
+    show("welcome");
+};
