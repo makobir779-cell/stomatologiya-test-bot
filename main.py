@@ -3,7 +3,7 @@ from pathlib import Path
 from aiohttp import web
 from aiogram import Bot, Dispatcher
 from aiogram.filters import CommandStart
-from aiogram.types import Message, ReplyKeyboardMarkup, KeyboardButton, WebAppInfo
+from aiogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo
 from aiogram.utils.web_app import safe_parse_webapp_init_data
 from dotenv import load_dotenv
 
@@ -66,10 +66,30 @@ async def finish(req):
         graded=[r["is_correct"] for r in rows if r["is_correct"] is not None]
         c.execute("UPDATE sessions SET finished=1 WHERE id=?",(sid,))
     return web.json_response({"answered":len(rows),"total":len(QUESTIONS),"graded":len(graded),"correct":sum(graded),"unverified":len(rows)-len(graded)})
+
 @dp.message(CommandStart())
-async def start(message:Message):
-    kb=ReplyKeyboardMarkup(keyboard=[[KeyboardButton(text="🦷 Testga kirish",web_app=WebAppInfo(url=WEBAPP_URL))]],resize_keyboard=True)
-    await message.answer("🦷 <b>STOMATOLOGIYA — 1-KURS TESTLARI</b>\n\nPDFdagi 800 ta savol asl matni va variantlari bilan joylandi. Savollar aralash tartibda beriladi. Javob yuborilgach, uni o‘zgartirib bo‘lmaydi.\n\nTestni boshlash uchun pastdagi tugmani bosing.",reply_markup=kb,parse_mode="HTML")
+async def start(message: Message):
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text="🦷 TESTGA KIRISH",
+                    web_app=WebAppInfo(url=WEBAPP_URL)
+                )
+            ]
+        ]
+    )
+
+    await message.answer(
+        "🦷 <b>STOMATOLOGIYA — 1-KURS TESTLARI</b>\n\n"
+        "PDFdagi 800 ta savol asl matni va variantlari bilan joylandi.\n"
+        "Savollar aralash tartibda beriladi.\n"
+        "Javob yuborilgach, uni o‘zgartirib bo‘lmaydi.\n\n"
+        "Testni boshlash uchun quyidagi tugmani bosing.",
+        reply_markup=kb,
+        parse_mode="HTML"
+    )
+
 async def main():
     init_db(); app=web.Application()
     app.router.add_get("/",index); app.router.add_post("/api/start",start_test); app.router.add_post("/api/answer",answer); app.router.add_post("/api/finish",finish)
